@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10130f">
-  <meta name="description" content="Explore 7,395 Austin bike-share trips through the February 2021 Texas freeze. An interactive mobility atlas with animated flows and station histories.">
+  <meta name="description" content="Explore Austin’s 2021 freeze in 3D. Follow 7,395 bike-share trips, compare city planning areas, and investigate 75 stations alongside daily weather observations.">
   <title>When Austin stopped riding · Spoke Atlas</title>
   <link rel="icon" href="./assets/spoke.svg" type="image/svg+xml">
   <link rel="preload" href="./assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -19,8 +19,9 @@
       <a class="brand" href="#top" aria-label="Spoke Atlas home"><img src="./assets/spoke.svg" alt="" width="33" height="33"><span>Spoke Atlas</span></a>
       <nav aria-label="Primary navigation">
         <a href="#replay" class="current">Replay</a>
+        <a href="#patterns">Patterns</a>
         <a href="#stations">Stations</a>
-        <a href="#notes">Field notes</a>
+        <a href="#notes">Notes</a>
       </nav>
       <a class="source-link" href="https://data.austintexas.gov/d/tyfh-5r8s">Source data <svg aria-hidden="true"><use href="#i-external"/></svg></a>
     </div>
@@ -30,7 +31,7 @@
       <div class="intro-copy">
         <p class="kicker"><span class="signal"></span> Mobility field study <span class="slash">/</span> Austin, Texas</p>
         <h1 id="main-title">When Austin <em>stopped riding.</em></h1>
-        <p class="dek">A day-by-day replay of Austin’s bike-share network before, during, and after the February 2021 freeze.</p>
+        <p class="dek">Follow a month of Austin bike-share trips through the February 2021 freeze, from an individual station to the citywide network.</p>
       </div>
       <div class="intro-stat">
         <svg class="mini-trace" viewBox="0 0 110 37" role="img" aria-label="Daily checkouts fell during the storm and began to recover"><path id="hero-trace"></path></svg>
@@ -50,16 +51,19 @@
       <div class="replay-surface">
         <div class="replay-body">
           <div class="map-box" id="map-box">
-            <canvas id="map" aria-label="Map of Austin bike-share connections. Select a station using the station index below."></canvas>
-            <div class="map-key"><span class="map-dot"></span>Austin MetroBike</div>
+            <canvas id="map" aria-label="Austin bike-share network. Use the station selector to explore any station."></canvas>
+            <div class="view-switch" role="group" aria-label="Map projection">
+              <button id="view-2d" aria-pressed="false">2D</button><button id="view-3d" aria-pressed="true"><svg aria-hidden="true"><use href="#i-cube"/></svg>3D</button>
+            </div>
             <div class="map-controls">
               <button id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg><use href="#i-plus"/></svg></button>
               <button id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg><use href="#i-minus"/></svg></button>
+              <button id="rotate-map" aria-label="Rotate 3D map" title="Rotate 3D map by 45 degrees"><svg><use href="#i-rotate"/></svg></button>
               <button id="recenter" aria-label="Reset map view" title="Reset map view"><svg><use href="#i-center"/></svg></button>
             </div>
             <div class="map-compass" aria-hidden="true">N<span>↑</span></div>
             <div id="map-tip" class="map-tip" hidden></div>
-            <div class="map-footer"><span class="map-legend"><i></i>Trip flows <b></b>Stations</span><button id="flow-motion" class="motion-control" aria-label="Pause flow animation" title="Pause flow animation"><svg><use href="#i-motion"/></svg><span>Motion on</span></button></div>
+            <div class="map-footer"><span class="map-legend"><i></i>Trip flows <b id="legend-marker"></b><span id="map-encoding">Height = checkouts</span></span><button id="flow-motion" class="motion-control" aria-label="Pause flow animation" title="Pause flow animation"><svg><use href="#i-motion"/></svg><span>Motion on</span></button></div>
             <div id="map-status" class="map-status" role="status">Loading Austin’s network…</div>
           </div>
           <aside class="day-panel" aria-label="Selected day and station">
@@ -78,7 +82,9 @@
             <div id="station-detail" class="station-detail" hidden>
               <div class="selection"><span id="selected-name"></span><button id="clear-station" aria-label="Clear selected station" title="Clear station"><svg><use href="#i-x"/></svg></button></div>
               <dl><div><dt>Returns from this day’s trips</dt><dd id="selected-arrivals"></dd></div><div><dt>Most frequent return</dt><dd id="selected-destination"></dd></div></dl>
+              <a class="panel-profile" href="#station-profile">Full station profile ↓</a>
             </div>
+            <div class="station-chooser"><label for="station-picker">Explore a station</label><select id="station-picker"><option value="">Citywide · all stations</option></select></div>
           </aside>
         </div>
         <div class="timeline">
@@ -89,11 +95,39 @@
           <div class="date-track">
             <div class="timeline-meta"><label for="day-slider">Daily checkouts</label><output id="day-readout" for="day-slider">Feb 8</output></div>
             <div class="scrubber"><div id="date-bars" class="date-bars" aria-hidden="true"></div><input id="day-slider" type="range" min="0" max="27" step="1" value="7" aria-label="Replay date in February 2021" aria-valuetext="Monday, February 8, 2021"></div>
+            <div id="weather-track" hidden>
+              <div class="weather-label"><span><i></i>Camp Mabry <span class="weather-desktop">temperature</span></span><strong id="weather-value"></strong></div>
+              <div class="weather-plot" id="weather-plot" role="img" aria-label="Daily low and high temperatures"><span class="freezing-line"><span>32°F</span></span><div id="weather-bars" aria-hidden="true"></div></div>
+            </div>
             <div class="date-axis" aria-hidden="true"><span>Feb 1</span><span>8</span><span>15</span><span>22</span><span>28</span></div>
           </div>
         </div>
       </div>
-      <div class="map-caption"><span>Curves connect checkout and return stations. Dots show trip direction.</span><span>Map layers · U.S. Census Bureau · City of Austin</span></div>
+      <div class="map-caption"><span id="map-reading">Columns count departures. Curves connect trip endpoints. Moving dots show direction.</span><span>City of Austin · U.S. Census Bureau · NOAA</span></div>
+    </section>
+    <section id="patterns" class="patterns-section" aria-labelledby="patterns-heading">
+      <div class="analysis-head">
+        <div><p class="kicker"><span class="signal ice-signal"></span> Spatial analysis</p><h2 id="patterns-heading">Where the rides <em>returned.</em></h2></div>
+        <p>Between February 8 and 22, West University and UT gained 46 departures together. The other 12 planning areas lost 31 in total. Select an area to explore the difference.</p>
+      </div>
+      <div id="comparison-workbench" class="comparison-workbench">
+        <div class="comparison-tools"><div><h3>Departure change</h3><p>Compared with Monday, February 8</p></div><div class="compare-switch" role="group" aria-label="Compare planning areas with February 8"><button data-compare="freeze" aria-pressed="false">Freeze · Feb 15</button><button data-compare="recovery" aria-pressed="true">Recovery · Feb 22</button></div></div>
+        <div class="comparison-body">
+          <div class="district-map-box">
+            <svg id="district-map" viewBox="0 0 560 335" aria-labelledby="district-map-title"><title id="district-map-title">Change in bike-share departures by planning area</title></svg>
+            <div class="district-legend" aria-label="Change in departure counts"><span><i style="--swatch:#7da9db"></i>≤ −10</span><span><i style="--swatch:#435e80"></i>−9 to −1</span><span><i style="--swatch:#40483e"></i>0</span><span><i style="--swatch:#708d53"></i>+1 to +9</span><span><i style="--swatch:#bddb79"></i>≥ +10</span></div>
+          </div>
+          <div class="district-detail">
+            <label for="area-picker">City planning area</label><select id="area-picker"></select>
+            <div class="area-change"><strong id="area-delta">—</strong><span>change in departures</span></div>
+            <div class="monday-counts" id="area-counts"></div>
+            <p id="area-connections" class="area-connections"></p>
+            <button id="area-stations" class="text-action">Browse stations in this area <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </div>
+        </div>
+        <div class="comparison-ranking"><h4>Largest changes <span>by number of departures</span></h4><div id="area-ranks"></div></div>
+      </div>
+      <p id="area-failure" class="analysis-failure" hidden>Planning-area records could not be loaded. Reload to try again.</p>
     </section>
     <section id="stations" class="station-section" aria-labelledby="station-heading">
       <div class="station-intro">
@@ -104,9 +138,19 @@
       </div>
       <div class="station-browser">
         <div class="list-tools"><h3 id="table-date">Stations on Feb 8</h3><label class="search-field"><svg><use href="#i-search"/></svg><input id="station-search" type="search" placeholder="Find a station" aria-label="Find a station"></label></div>
+        <div id="area-filter" class="filter-row" hidden><span></span><button type="button" aria-label="Show stations in all areas">Clear filter ×</button></div>
         <div class="station-table"><table><thead><tr><th>Station</th><th><span class="desktop-label">February </span>trend</th><th>Starts</th><th class="row-go"><span class="sr-only">Explore</span></th></tr></thead><tbody id="station-rows"></tbody></table></div>
         <div class="list-footer"><span id="list-range" aria-live="polite"></span><div class="steps"><button id="prev-page" aria-label="Previous stations"><svg><use href="#i-prev"/></svg></button><button id="next-page" aria-label="More stations"><svg><use href="#i-next"/></svg></button></div></div>
       </div>
+      <article id="station-profile" class="station-profile" aria-labelledby="profile-title" tabindex="-1" hidden>
+        <div class="profile-head"><div><p id="profile-area" class="kicker">Station profile</p><h3 id="profile-title"></h3></div><div class="profile-actions"><a class="profile-link" href="#replay">View on map ↑</a><a id="profile-link" class="profile-link" href="#station-profile">Station permalink <svg aria-hidden="true"><use href="#i-external"/></svg></a></div></div>
+        <div class="profile-grid">
+          <div><h4>February at this station</h4><dl class="station-totals"><div><dt>Departures</dt><dd id="profile-departures"></dd></div><div><dt>Returns</dt><dd id="profile-returns"></dd></div><div><dt>Days with starts</dt><dd id="profile-days"></dd></div></dl></div>
+          <div><h4>Daily departures <span id="profile-chart-date"></span></h4><div id="profile-bars" class="profile-bars"></div><div class="chart-axis"><span>Feb 1</span><span>8</span><span>15</span><span>22</span><span>28</span></div></div>
+          <div><h4>Three Mondays</h4><div id="profile-counts" class="monday-counts"></div></div>
+        </div>
+        <p id="profile-location" class="profile-location" hidden></p>
+      </article>
     </section>
     <section id="notes" class="notes-section" aria-labelledby="notes-heading">
       <div class="notes-title"><p class="kicker"><span class="signal"></span> Field notes</p><h2 id="notes-heading">About the data</h2></div>
@@ -114,12 +158,16 @@
         <details open><summary>What counts as a trip?<svg><use href="#i-plus"/></svg></summary><p>The city recorded 7,395 bike-share checkouts across 75 stations in February 2021. Trips are grouped by checkout date and hour in Austin local time. The city excludes rides under two minutes and staff maintenance and rebalancing trips. <a href="https://data.austintexas.gov/d/tyfh-5r8s">City trip records ↗</a></p></details>
         <details><summary>How should I read the map?<svg><use href="#i-plus"/></svg></summary><p>Curves link observed station pairs and their width reflects the number of trips. The city publishes endpoints, so street-by-street paths are unknown. A ring at a station represents a return to the same kiosk. Station locations follow historical trip names, with Rainey/Davis placed at the recorded intersection. <a href="https://data.austintexas.gov/d/qd73-bsdg">City kiosk inventory ↗</a></p></details>
         <details><summary>What happened during the freeze?<svg><use href="#i-plus"/></svg></summary><p>Capital Metro’s after-action report documents how the February winter weather disrupted Austin-area transportation. The three Monday comparisons use February 8, 15 and 22. The replay measures use of this bike-share system, one part of travel across Austin. <a href="https://www.capmetro.org/docs/default-source/about-capital-metro-docs/media-center-docs/press-releases-and-news-archive/capmetro-feb21-winter-storm-after-action-report.pdf">Read the after-action report ↗</a></p></details>
+        <details><summary>How are the spatial comparisons calculated?<svg><use href="#i-plus"/></svg></summary><p>Each station is assigned to the city planning-area polygon containing its coordinates. The comparison sums trips starting at those stations on three Mondays. Colors show the change in checkout counts since February 8. The boundaries describe present-day geography. Areas differ in station coverage, and the counts represent journeys starting there. <a id="area-source" href="https://www.arcgis.com/home/item.html?id=95022a0238fc49019d7d4c0d057c">City planning areas ↗</a></p></details>
+        <details><summary>What does the weather track measure?<svg><use href="#i-plus"/></svg></summary><p>The blue ranges show daily low and high air temperatures at Austin Camp Mabry. The daily high stayed at or below 32°F from February 13 through 17. On February 15 the gauge recorded 5.4 inches of new snow. The stations were 3.4 to 9.7 km from the gauge, so conditions at individual docks could differ. <a id="weather-source" href="https://www.ncei.noaa.gov/cdo-web/datasets/GHCND/stations/GHCND:USW00013958/detail">NOAA station observations ↗</a></p></details>
       </div>
     </section>
   </main>
   <footer class="page-footer"><div class="shell"><a class="brand" href="#top"><img src="./assets/spoke.svg" width="25" height="25" alt="">Spoke Atlas</a><span>Austin bike-share · February 2021</span><a href="#top">Back to top ↑</a></div></footer>
   <noscript><p>This interactive replay uses JavaScript. The daily counts and source links are available in Field notes.</p></noscript>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5L3 7m9 5v10"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 8a8 8 0 1 0 .2 7M20 3v5h-5"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>

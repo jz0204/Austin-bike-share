@@ -1,6 +1,9 @@
 // Local equirectangular projection centred on Austin. Coordinates are longitude, latitude.
 const COS_LAT = Math.cos(30.27 * Math.PI / 180);
 const HOME = [-97.7425, 30.2687];
+const PITCH = 49 * Math.PI / 180;
+const INITIAL_BEARING = -15;
+const HEIGHT_PER_CHECKOUT = .00053;
 const PLACE_LABELS = [
   ['DOWNTOWN', -97.7448, 30.2672], ['EAST AUSTIN', -97.7135, 30.2665],
   ['UNIVERSITY OF TEXAS', -97.7354, 30.2865], ['ZILKER', -97.7733, 30.2633],
@@ -37,7 +40,7 @@ function at(flow, t) {
 function trim(value, lo, hi) { return Math.min(hi, Math.max(lo, value)); }
 
 export class MobilityMap {
-  constructor(canvas, geography, stations, onSelect) {
+  constructor(canvas, geography, stations, onSelect, view = '3d', bearing = INITIAL_BEARING) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.base = offscreen();
@@ -47,6 +50,8 @@ export class MobilityMap {
     this.onSelect = onSelect;
     this.center = [...HOME];
     this.zoom = 1;
+    this.view = view;
+    this.bearing = bearing;
     this.selection = null;
     this.frame = null;
     this.motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -75,14 +80,25 @@ export class MobilityMap {
     }
     this.reproject();
   }
-  project([lon, lat]) {
-    return [(lon - this.center[0]) * this.scale * COS_LAT + this.width / 2,
-      (this.center[1] - lat) * this.scale + this.height / 2];
+  project([lon, lat], elevation = 0) {
+    const east = (lon - this.center[0]) * this.scale * COS_LAT;
+    const south = (this.center[1] - lat) * this.scale;
+    return [this.width / 2 + east * this.cos + south * this.sin,
+      this.originY + (south * this.cos - east * this.sin) * this.slope - elevation * this.lift];
   }
   reproject() {
     if (!this.width || !this.height) return;
-    this.scale = Math.min(this.width / (.095 * COS_LAT), this.height / .058) * this.zoom;
+    const oblique = this.view === '3d';
+    const angle = oblique ? this.bearing * Math.PI / 180 : 0;
+    this.cos = Math.cos(angle);
+    this.sin = Math.sin(angle);
+    this.slope = oblique ? Math.cos(PITCH) : 1;
+    this.lift = oblique ? Math.sin(PITCH) : 0;
+    this.originY = this.height * (oblique ? .59 : .5);
+    this.scale = Math.min(this.width / (.095 * COS_LAT), this.height / (.063 * this.slope)) * this.zoom;
     this.points = this.stations.map(s => this.project([s.lon, s.lat]));
+    this.depthOrder = this.points.map((_, i) => i).sort((a,b) => this.points[a][1] - this.points[b][1]);
+    this.canvas.parentElement.style.setProperty('--north-angle', Math.atan2(-this.sin, this.cos * this.slope) + 'rad');
     this.paintBase();
     this.paintFlows();
   }
@@ -133,7 +149,8 @@ export class MobilityMap {
       ctx.fillStyle = '#a0ada2';ctx.fillText(label, x, y);
     }
     const [rx, ry] = this.project([-97.7295, 30.2517]);
-    ctx.save();ctx.translate(rx, ry);ctx.rotate(.30);
+    const [lakeX, lakeY] = this.project([-97.7265, 30.2509]);
+    ctx.save();ctx.translate(rx, ry);ctx.rotate(Math.atan2(lakeY-ry,lakeX-rx));
     ctx.font = 'italic 13px Georgia, serif';if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     ctx.fillStyle = '#8bafb7';ctx.fillText('Lady Bird Lake', 0, 0);ctx.restore();
   }
@@ -161,7 +178,7 @@ export class MobilityMap {
       const dist = Math.hypot(dx, dy);
       const offset = Math.min(63, dist * .20);
       const cx = (x + tx) / 2 + dy * offset / (dist || 1);
-      const cy = (y + ty) / 2 - dx * offset / (dist || 1);
+      const cy = (y + ty) / 2 - dx * offset / (dist || 1) - (this.view === '3d' ? Math.min(72, dist * .24) : 0);
       const loop = a === b || dist < 1;
       const r = Math.min(11, 3.2 + Math.log2(1 + count) * 1.35);
       const f = {x,y,tx,ty,cx,cy,loop,r,count,phase:((a * 137 + b * 53 + 17) % 251) / 251,
@@ -172,14 +189,21 @@ export class MobilityMap {
       if (loop) ctx.arc(x, y - r, r, 0, Math.PI * 2);
       else {ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,tx,ty);}
       const alpha = Math.min(.80, .20 + Math.log2(count + 1) * .12 + (filtered ? .19 : 0));
-      ctx.strokeStyle = 'rgba(184,235,124,' + alpha + ')';
+      ctx.strokeStyle = this.view === '3d' ? 'rgba(182,224,215,' + alpha * .90 + ')' : 'rgba(184,235,124,' + alpha + ')';
       ctx.lineWidth = (filtered ? 1 : .64) + Math.log2(count + 1) * .34;
       ctx.stroke();
     }
-    this.points.forEach(([x,y], i) => {
-      if (x < -10 || x > this.width+10 || y < -10 || y > this.height+10) return;
+    this.towerHeights = this.day.origins.map(n => this.view === '3d' ? n * HEIGHT_PER_CHECKOUT * this.scale * this.lift : 0);
+    for (const i of this.depthOrder) {
+      const [x,y] = this.points[i];
+      const height = this.towerHeights[i];
+      if (x < -12 || x > this.width+12 || y < -12 || y-height > this.height+12) continue;
       const selected = i === this.selection;
       const used = active.has(i);
+      if (height > 0) {
+        this.drawTower(ctx, x, y, height, selected, filtered && !used);
+        continue;
+      }
       const radius = selected ? 4.5 : used ? 1.8 + Math.min(2.1, Math.sqrt(this.day.origins[i]) * .22) : 1.6;
       if (used || selected) {
         ctx.beginPath();ctx.arc(x,y,radius + 2,0,Math.PI*2);
@@ -188,8 +212,30 @@ export class MobilityMap {
       ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
       ctx.fillStyle = selected ? '#f6ffe8' : used ? '#bccf9b' : '#748074';ctx.fill();
       if (selected) {ctx.beginPath();ctx.arc(x,y,8.5,0,Math.PI*2);ctx.strokeStyle='#f5ffdf';ctx.lineWidth=1.3;ctx.stroke();}
-    });
+    }
     this.schedule();
+  }
+  drawTower(ctx, x, y, height, selected, muted) {
+    const radius = Math.min(8, Math.max(3.3, this.scale * .00062));
+    const side = radius * .48;
+    const top = y - height;
+    const face = (points, color) => {
+      ctx.beginPath();
+      points.forEach(([px,py],index) => index ? ctx.lineTo(px,py) : ctx.moveTo(px,py));
+      ctx.closePath();ctx.fillStyle=color;ctx.fill();
+    };
+    ctx.save();
+    ctx.globalAlpha = muted ? .28 : 1;
+    ctx.fillStyle='rgba(6,16,12,.35)';
+    ctx.beginPath();ctx.ellipse(x+radius*.7,y+side,radius*1.8,side,0,0,2*Math.PI);ctx.fill();
+    face([[x-radius,top],[x,top+side],[x,y+side],[x-radius,y]], selected ? '#c5f792' : '#87af5f');
+    face([[x,top+side],[x+radius,top],[x+radius,y],[x,y+side]], selected ? '#8cce78' : '#477950');
+    face([[x,top-side],[x+radius,top],[x,top+side],[x-radius,top]], selected ? '#ffffff' : '#d9f79c');
+    if (selected) {
+      ctx.beginPath();ctx.ellipse(x,top, radius+4,side+3,0,0,2*Math.PI);
+      ctx.strokeStyle='#f2ffd9';ctx.lineWidth=1.5;ctx.stroke();
+    }
+    ctx.restore();
   }
   schedule() {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
@@ -219,23 +265,27 @@ export class MobilityMap {
     this.frame = requestAnimationFrame(this.drawFrame);
   }
   setMotion(enabled) {this.motion = enabled;this.schedule();}
+  setView(view) {this.view=view;this.hideTip();this.reproject();}
+  rotate() {this.bearing = (this.bearing + 45 + 360) % 360;this.hideTip();this.reproject();}
   setZoom(multiplier) {
     this.zoom = trim(this.zoom * multiplier, .85, 5);
     this.hideTip();this.reproject();
   }
-  reset() {this.zoom=1;this.center=[...HOME];this.hideTip();this.reproject();}
+  reset() {this.zoom=1;this.center=[...HOME];this.bearing=INITIAL_BEARING;this.hideTip();this.reproject();}
   focusStation(index) {
     const [x,y] = this.points[index];
-    if (x < 20 || x > this.width - 20 || y < 20 || y > this.height - 20) {
+    if (x < 32 || x > this.width - 32 || y - (this.towerHeights?.[index] || 0) < 42 || y > this.height - 38) {
       const s = this.stations[index];this.center=[s.lon,s.lat];this.reproject();
     }
   }
   nearest(x,y) {
     let best=null, distance=11;
-    this.points.forEach(([px,py],i) => {
-      const d=Math.hypot(px-x,py-y);
-      if (d < distance) {distance=d;best=i;}
-    });
+    for (const i of this.depthOrder) {
+      const [px,py] = this.points[i];
+      const top = py - (this.towerHeights?.[i] || 0);
+      const d = Math.hypot(px-x, trim(y,top,py)-y);
+      if (d <= distance) {distance=d;best=i;}
+    }
     return best;
   }
   hideTip() {this.tip.hidden=true;this.canvas.classList.remove('is-over');}
@@ -258,7 +308,7 @@ export class MobilityMap {
         const i=this.nearest(x,y);
         if (i===null) {this.hideTip();return;}
         this.canvas.classList.add('is-over');
-        this.tip.textContent=this.stations[i].name;this.tip.hidden=false;
+        this.tip.textContent=this.stations[i].name+' · '+this.day.origins[i]+' starts';this.tip.hidden=false;
         this.tip.style.left=trim(x+10,4,this.width-this.tip.offsetWidth-4)+'px';
         this.tip.style.top=trim(y-30,4,this.height-this.tip.offsetHeight-4)+'px';
         return;
@@ -268,7 +318,9 @@ export class MobilityMap {
       start.moved=true;
       this.hideTip();this.canvas.classList.add('is-dragging');
       const [west,south,east,north]=this.geography.bounds;
-      this.center=[trim(start.lon-dx/(this.scale*COS_LAT),west,east),trim(start.lat+dy/this.scale,south,north)];
+      const eastward = dx*this.cos - dy/this.slope*this.sin;
+      const southward = dx*this.sin + dy/this.slope*this.cos;
+      this.center=[trim(start.lon-eastward/(this.scale*COS_LAT),west,east),trim(start.lat+southward/this.scale,south,north)];
       this.reproject();
     });
     const finish = e => {

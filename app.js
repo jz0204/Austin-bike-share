@@ -1,4 +1,7 @@
 import { MobilityMap } from './atlas-map.js';
+import { setupSpatialComparison } from './spatial.js';
+import { setupStationProfile } from './station-profile.js';
+import { setupWeather } from './weather.js';
 
 const $ = id => document.getElementById(id);
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -25,7 +28,10 @@ async function getJSON(url) {
 }
 
 async function start() {
-  const [archive, geography] = await Promise.all([getJSON('./data/rides.json'), getJSON('./data/basemap.json')]);
+  const [archive, geography, boundaries, observations] = await Promise.all([
+    getJSON('./data/rides.json'), getJSON('./data/basemap.json'),
+    getJSON('./data/areas.json').catch(()=>null), getJSON('./data/weather.json').catch(()=>null)
+  ]);
   const {stations,days} = archive;
   const dates = days.map(d => new Date(d.date + 'T12:00:00Z'));
   const stationDays = stations.map((_,i) => days.map(d=>d.origins[i]));
@@ -37,6 +43,13 @@ async function start() {
   let tablePage = 0;
   let timer = null;
   let atlas;
+  let tableArea = null;
+  let areas = new Map();
+  const picker = $('station-picker');
+  picker.options[0].textContent='Citywide · all '+stations.length+' stations';
+  [...stations].sort((a,b)=>a.name.localeCompare(b.name)).forEach(station=>picker.add(new Option(station.name,station.id)));
+  const showProfile = setupStationProfile(archive,goDay);
+  const showWeather = observations ? setupWeather(observations,days,goDay) : () => {};
   const slider = $('day-slider');
   const phaseButtons = [...document.querySelectorAll('[data-jump]')];
   const dailyBars = [];
@@ -61,12 +74,20 @@ async function start() {
     url.searchParams.set('date',days[dayIndex].date);
     if (selected===null) url.searchParams.delete('station');
     else url.searchParams.set('station',stations[selected].id);
+    if (atlas.view==='2d') url.searchParams.set('view','2d'); else url.searchParams.delete('view');
+    if (atlas.view==='3d' && atlas.bearing!==-15 && atlas.bearing!==345) url.searchParams.set('bearing',atlas.bearing); else url.searchParams.delete('bearing');
+    if (selected===null && url.hash==='#station-profile') url.hash='replay';
     history.replaceState(null,'',url);
+    if (selected!==null) {
+      url.hash='station-profile';
+      $('profile-link').href=url.href;
+    }
   }
   function renderTable() {
     const query=$('station-search').value.trim().toLocaleLowerCase();
     const day=days[dayIndex];
-    const sorted=stations.map((s,i)=>i).filter(i=>stations[i].name.toLocaleLowerCase().includes(query))
+    const visible=tableArea ? tableArea.stations : stations.map((_,i)=>i);
+    const sorted=visible.filter(i=>stations[i].name.toLocaleLowerCase().includes(query))
       .sort((a,b)=>day.origins[b]-day.origins[a] || stations[a].name.localeCompare(stations[b].name));
     const pages=Math.max(1,Math.ceil(sorted.length/pageSize));
     tablePage=Math.min(tablePage,pages-1);
@@ -99,6 +120,8 @@ async function start() {
     $('list-range').textContent=sorted.length?(start+1)+'–'+Math.min(start+pageSize,sorted.length)+' of '+sorted.length+' stations':'0 stations';
     $('prev-page').disabled=tablePage===0;
     $('next-page').disabled=tablePage===pages-1;
+    $('area-filter').hidden=tableArea===null;
+    if (tableArea) $('area-filter').querySelector('span').textContent=tableArea.name+' · '+tableArea.stations.length+' stations';
   }
   function paint() {
     const day=days[dayIndex],date=dates[dayIndex];
@@ -133,8 +156,12 @@ async function start() {
     phaseButtons.forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.jump)===dayIndex));
     $('prev-day').disabled=dayIndex===0;$('next-day').disabled=dayIndex===days.length-1;
     atlas.setDay(day,selected);
+    picker.value=selected===null?'':String(stations[selected].id);
+    showWeather(dayIndex);
     renderTable();
     updateUrl();
+    const areaId=selected===null?null:boundaries?.stationAreas[stations[selected].id];
+    showProfile(selected,dayIndex,areas.get(areaId)?.name);
   }
   function syncPlay() {
     const playing=timer!==null;
@@ -151,11 +178,13 @@ async function start() {
     stop();dayIndex=Math.min(days.length-1,Math.max(0,i));tablePage=0;paint();
   }
   function chooseStation(i,scroll) {
-    stop();selected=i;paint();
+    stop();selected=i;
+    if (i!==null && tableArea && !tableArea.stations.includes(i)) {tableArea=null;tablePage=0;}
+    paint();
     if (i!==null) atlas.focusStation(i);
-    if (scroll) {
-      $('replay').scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'start'});
-      $('clear-station').focus({preventScroll:true});
+    if (scroll && i!==null) {
+      $('station-profile').scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'center'});
+      $('station-profile').focus({preventScroll:true});
     }
   }
   function syncMotion() {
@@ -164,9 +193,42 @@ async function start() {
     $('flow-motion').title=label;
     $('flow-motion').querySelector('span').textContent=atlas.motion?'Motion on':'Motion off';
   }
-  atlas=new MobilityMap($('map'),geography,stations,i=>chooseStation(i,false));
+  const savedBearing = params.has('bearing') ? Number(params.get('bearing')) : -15;
+  atlas=new MobilityMap($('map'),geography,stations,i=>chooseStation(i,false),
+    params.get('view')==='2d'?'2d':'3d', Number.isFinite(savedBearing)?savedBearing%360:-15);
+  function updateCamera() {
+    const depth = atlas.view==='3d';
+    $('view-3d').setAttribute('aria-pressed',String(depth));
+    $('view-2d').setAttribute('aria-pressed',String(!depth));
+    $('rotate-map').hidden=!depth;
+    $('map-box').dataset.view=atlas.view;
+    $('map-encoding').textContent=depth?'Height = checkouts':'Stations';
+    $('map-reading').textContent=(depth?'Columns count departures. ':'Dots mark stations. ')+'Curves connect trip endpoints. Moving dots show direction.';
+  }
+  for (const mode of ['2d','3d']) {
+    $('view-'+mode).addEventListener('click',()=>{atlas.setView(mode);updateCamera();updateUrl();});
+  }
+  $('rotate-map').addEventListener('click',()=>{atlas.rotate();updateUrl();});
+  picker.addEventListener('change',()=>{
+    const i=stations.findIndex(station=>String(station.id)===picker.value);
+    chooseStation(i<0?null:i,false);
+  });
+  if (boundaries) {
+    areas=setupSpatialComparison(boundaries,archive,geography.water,(area,date)=>{
+      tableArea=area;selected=null;$('station-search').value='';
+      goDay(days.findIndex(d=>d.date===date));
+      $('stations').scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'start'});
+      $('station-search').focus({preventScroll:true});
+    }, {area:params.get('area'),compare:params.get('compare')});
+  } else {
+    $('comparison-workbench').hidden=true;$('area-failure').hidden=false;
+  }
+  $('area-filter').querySelector('button').addEventListener('click',()=>{
+    tableArea=null;tablePage=0;renderTable();$('station-search').focus();
+  });
+  updateCamera();
   $('map-status').hidden=true;
-  phaseButtons.forEach(b=>b.addEventListener('click',()=>{selected=null;goDay(Number(b.dataset.jump));}));
+  phaseButtons.forEach(b=>b.addEventListener('click',()=>goDay(Number(b.dataset.jump))));
   $('play').addEventListener('click',()=>{
     if (timer!==null) {stop();return;}
     if (dayIndex===days.length-1) {dayIndex=0;paint();}
@@ -181,7 +243,7 @@ async function start() {
   slider.addEventListener('input',()=>goDay(Number(slider.value)));
   $('zoom-in').addEventListener('click',()=>atlas.setZoom(1.35));
   $('zoom-out').addEventListener('click',()=>atlas.setZoom(1/1.35));
-  $('recenter').addEventListener('click',()=>atlas.reset());
+  $('recenter').addEventListener('click',()=>{atlas.reset();updateUrl();});
   $('clear-station').addEventListener('click',()=>{chooseStation(null,false);$('day-slider').focus({preventScroll:true});});
   $('flow-motion').addEventListener('click',()=>{atlas.setMotion(!atlas.motion);syncMotion();});
   reducedMotion.addEventListener('change',e=>{atlas.setMotion(!e.matches);if(e.matches)stop();syncMotion();});
@@ -194,6 +256,7 @@ async function start() {
   else $('spotlight').hidden=true;
   syncMotion();paint();
   if (selected!==null) atlas.focusStation(selected);
+  if (selected!==null && location.hash==='#station-profile') $('station-profile').scrollIntoView({behavior:'instant'});
   document.fonts?.ready.then(()=>atlas.reproject());
 }
 
