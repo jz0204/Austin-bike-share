@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10130f">
+  <meta name="description" content="Explore 7,395 Austin bike-share trips through the February 2021 Texas freeze. An interactive mobility atlas with animated flows and station histories.">
+  <title>When Austin stopped riding · Spoke Atlas</title>
+  <link rel="icon" href="./assets/spoke.svg" type="image/svg+xml">
+  <link rel="preload" href="./assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#replay">Skip to the replay</a>
+  <header class="masthead">
+    <div class="nav-shell shell">
+      <a class="brand" href="#top" aria-label="Spoke Atlas home"><img src="./assets/spoke.svg" alt="" width="33" height="33"><span>Spoke Atlas</span></a>
+      <nav aria-label="Primary navigation">
+        <a href="#replay" class="current">Replay</a>
+        <a href="#stations">Stations</a>
+        <a href="#notes">Field notes</a>
+      </nav>
+      <a class="source-link" href="https://data.austintexas.gov/d/tyfh-5r8s">Source data <svg aria-hidden="true"><use href="#i-external"/></svg></a>
+    </div>
+  </header>
+  <main id="top" class="shell">
+    <section class="intro" aria-labelledby="main-title">
+      <div class="intro-copy">
+        <p class="kicker"><span class="signal"></span> Mobility field study <span class="slash">/</span> Austin, Texas</p>
+        <h1 id="main-title">When Austin <em>stopped riding.</em></h1>
+        <p class="dek">A day-by-day replay of Austin’s bike-share network before, during, and after the February 2021 freeze.</p>
+      </div>
+      <div class="intro-stat">
+        <svg class="mini-trace" viewBox="0 0 110 37" role="img" aria-label="Daily checkouts fell during the storm and began to recover"><path id="hero-trace"></path></svg>
+        <strong>−97<span>%</span></strong>
+        <p>Checkouts, Feb 8 to Feb 15</p>
+      </div>
+    </section>
+    <section id="replay" class="replay" aria-labelledby="replay-heading">
+      <div class="section-top">
+        <h2 id="replay-heading"><span class="section-symbol" aria-hidden="true"><svg><use href="#i-layers"/></svg></span>Network replay</h2>
+        <div class="jump-days" role="group" aria-label="Jump to a sample day">
+          <button data-jump="7" aria-pressed="true">Before</button>
+          <button data-jump="14" aria-pressed="false">Freeze</button>
+          <button data-jump="21" aria-pressed="false">Recovery</button>
+        </div>
+      </div>
+      <div class="replay-surface">
+        <div class="replay-body">
+          <div class="map-box" id="map-box">
+            <canvas id="map" aria-label="Map of Austin bike-share connections. Select a station using the station index below."></canvas>
+            <div class="map-key"><span class="map-dot"></span>Austin MetroBike</div>
+            <div class="map-controls">
+              <button id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg><use href="#i-plus"/></svg></button>
+              <button id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg><use href="#i-minus"/></svg></button>
+              <button id="recenter" aria-label="Reset map view" title="Reset map view"><svg><use href="#i-center"/></svg></button>
+            </div>
+            <div class="map-compass" aria-hidden="true">N<span>↑</span></div>
+            <div id="map-tip" class="map-tip" hidden></div>
+            <div class="map-footer"><span class="map-legend"><i></i>Trip flows <b></b>Stations</span><button id="flow-motion" class="motion-control" aria-label="Pause flow animation" title="Pause flow animation"><svg><use href="#i-motion"/></svg><span>Motion on</span></button></div>
+            <div id="map-status" class="map-status" role="status">Loading Austin’s network…</div>
+          </div>
+          <aside class="day-panel" aria-label="Selected day and station">
+            <div class="panel-eyebrow"><span class="phase-dot"></span><span id="phase-tag">Before the freeze</span></div>
+            <div class="panel-title"><h3 id="day-title">Monday, Feb 8</h3><span class="panel-year">2021</span></div>
+            <div class="stat-block">
+              <div class="number-line"><strong id="trip-total">365</strong></div>
+              <p id="metric-label">recorded checkouts</p>
+            </div>
+            <div id="city-detail">
+              <div class="hour-title"><h4>Checkouts by hour</h4><span>Local time</span></div>
+              <div id="hour-chart" class="hour-chart" role="img" aria-label="Hourly checkouts"></div>
+              <div class="chart-axis"><span>12a</span><span>6a</span><span>12p</span><span>6p</span></div>
+              <div class="panel-bottom"><span>Active origin stations</span><strong id="active-count">—</strong></div>
+            </div>
+            <div id="station-detail" class="station-detail" hidden>
+              <div class="selection"><span id="selected-name"></span><button id="clear-station" aria-label="Clear selected station" title="Clear station"><svg><use href="#i-x"/></svg></button></div>
+              <dl><div><dt>Returns from this day’s trips</dt><dd id="selected-arrivals"></dd></div><div><dt>Most frequent return</dt><dd id="selected-destination"></dd></div></dl>
+            </div>
+          </aside>
+        </div>
+        <div class="timeline">
+          <div class="playback">
+            <button id="play" class="play-btn" aria-label="Play day-by-day replay" title="Play day-by-day replay"><svg><use href="#i-play"/></svg><span>Play</span></button>
+            <div class="steps"><button id="prev-day" aria-label="Previous day" title="Previous day"><svg><use href="#i-prev"/></svg></button><button id="next-day" aria-label="Next day" title="Next day"><svg><use href="#i-next"/></svg></button></div>
+          </div>
+          <div class="date-track">
+            <div class="timeline-meta"><label for="day-slider">Daily checkouts</label><output id="day-readout" for="day-slider">Feb 8</output></div>
+            <div class="scrubber"><div id="date-bars" class="date-bars" aria-hidden="true"></div><input id="day-slider" type="range" min="0" max="27" step="1" value="7" aria-label="Replay date in February 2021" aria-valuetext="Monday, February 8, 2021"></div>
+            <div class="date-axis" aria-hidden="true"><span>Feb 1</span><span>8</span><span>15</span><span>22</span><span>28</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="map-caption"><span>Curves connect checkout and return stations. Dots show trip direction.</span><span>Map layers · U.S. Census Bureau · City of Austin</span></div>
+    </section>
+    <section id="stations" class="station-section" aria-labelledby="station-heading">
+      <div class="station-intro">
+        <p class="kicker"><span class="signal"></span> Station index</p>
+        <h2 id="station-heading">Recovery varied<br><em>by station.</em></h2>
+        <p>Citywide checkouts rebounded from 365 on February 8 to 380 on February 22. Yet 33 of the 70 stations used on February 8 still recorded fewer departures two weeks later.</p>
+        <button class="text-action" id="spotlight">Explore Riverside / South Lamar <svg><use href="#i-arrow"/></svg></button>
+      </div>
+      <div class="station-browser">
+        <div class="list-tools"><h3 id="table-date">Stations on Feb 8</h3><label class="search-field"><svg><use href="#i-search"/></svg><input id="station-search" type="search" placeholder="Find a station" aria-label="Find a station"></label></div>
+        <div class="station-table"><table><thead><tr><th>Station</th><th><span class="desktop-label">February </span>trend</th><th>Starts</th><th class="row-go"><span class="sr-only">Explore</span></th></tr></thead><tbody id="station-rows"></tbody></table></div>
+        <div class="list-footer"><span id="list-range" aria-live="polite"></span><div class="steps"><button id="prev-page" aria-label="Previous stations"><svg><use href="#i-prev"/></svg></button><button id="next-page" aria-label="More stations"><svg><use href="#i-next"/></svg></button></div></div>
+      </div>
+    </section>
+    <section id="notes" class="notes-section" aria-labelledby="notes-heading">
+      <div class="notes-title"><p class="kicker"><span class="signal"></span> Field notes</p><h2 id="notes-heading">About the data</h2></div>
+      <div class="notes-body">
+        <details open><summary>What counts as a trip?<svg><use href="#i-plus"/></svg></summary><p>The city recorded 7,395 bike-share checkouts across 75 stations in February 2021. Trips are grouped by checkout date and hour in Austin local time. The city excludes rides under two minutes and staff maintenance and rebalancing trips. <a href="https://data.austintexas.gov/d/tyfh-5r8s">City trip records ↗</a></p></details>
+        <details><summary>How should I read the map?<svg><use href="#i-plus"/></svg></summary><p>Curves link observed station pairs and their width reflects the number of trips. The city publishes endpoints, so street-by-street paths are unknown. A ring at a station represents a return to the same kiosk. Station locations follow historical trip names, with Rainey/Davis placed at the recorded intersection. <a href="https://data.austintexas.gov/d/qd73-bsdg">City kiosk inventory ↗</a></p></details>
+        <details><summary>What happened during the freeze?<svg><use href="#i-plus"/></svg></summary><p>Capital Metro’s after-action report documents how the February winter weather disrupted Austin-area transportation. The three Monday comparisons use February 8, 15 and 22. The replay measures use of this bike-share system, one part of travel across Austin. <a href="https://www.capmetro.org/docs/default-source/about-capital-metro-docs/media-center-docs/press-releases-and-news-archive/capmetro-feb21-winter-storm-after-action-report.pdf">Read the after-action report ↗</a></p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="page-footer"><div class="shell"><a class="brand" href="#top"><img src="./assets/spoke.svg" width="25" height="25" alt="">Spoke Atlas</a><span>Austin bike-share · February 2021</span><a href="#top">Back to top ↑</a></div></footer>
+  <noscript><p>This interactive replay uses JavaScript. The daily counts and source links are available in Field notes.</p></noscript>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-center" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol>
+    <symbol id="i-motion" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol>
+  </svg>
+</body>
+</html>
