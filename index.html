@@ -21,6 +21,7 @@
         <a href="#replay" class="current">Replay</a>
         <a href="#patterns">Patterns</a>
         <a href="#stations">Stations</a>
+        <a href="#findings">Findings</a>
         <a href="#notes">Notes</a>
       </nav>
       <a class="source-link" href="https://data.austintexas.gov/d/tyfh-5r8s">Source data <svg aria-hidden="true"><use href="#i-external"/></svg></a>
@@ -152,6 +153,54 @@
         <p id="profile-location" class="profile-location" hidden></p>
       </article>
     </section>
+    <section id="findings" class="findings-section" aria-labelledby="findings-heading">
+      <div class="analysis-head">
+        <div><p class="kicker"><span class="signal"></span> Findings &amp; implications</p><h2 id="findings-heading">What the freeze <em>revealed.</em></h2></div>
+        <p>On February 22, Austin MetroBike recorded 15 more checkouts than on February 8. Yet nine of its 14 planning areas still had fewer departures than on that earlier Monday.</p>
+      </div>
+      <div class="findings-layout">
+        <div class="findings-evidence">
+          <table class="findings-table">
+            <caption>Three Mondays in February 2021</caption>
+            <thead><tr><th scope="col">Network measure</th><th scope="col"><a href="?date=2021-02-08#replay" aria-label="Replay February 8">Feb 8</a></th><th scope="col"><a href="?date=2021-02-15#replay" aria-label="Replay February 15">Feb 15</a></th><th scope="col"><a href="?date=2021-02-22#replay" aria-label="Replay February 22">Feb 22</a></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Recorded checkouts</th><td>365</td><td>12</td><td>380</td></tr>
+              <tr><th scope="row">Stations with departures</th><td>70</td><td>9</td><td>68</td></tr>
+              <tr><th scope="row">Areas with departures</th><td>14</td><td>5</td><td>14</td></tr>
+              <tr><th scope="row">Trips within one area</th><td>139</td><td>7</td><td>187</td></tr>
+              <tr><th scope="row">Trips between areas</th><td>226</td><td>5</td><td>193</td></tr>
+            </tbody>
+          </table>
+          <p class="evidence-note">Trip type follows the areas of the checkout and return stations. A trip returning to its original dock counts as within one area.</p>
+          <aside class="finding-limits" aria-labelledby="limits-title">
+            <h3 id="limits-title">What these counts can tell us</h3>
+            <p>These are trips on one bike-share system. Comparing Mondays keeps the weekday consistent, but one pre-storm Monday gives a limited baseline. The records show where trips began and ended. Explaining why people traveled less would take other evidence, including dock availability, street conditions and rider surveys. <a href="#notes">Data sources and methods ↗</a></p>
+          </aside>
+        </div>
+        <div class="finding-stories">
+          <article>
+            <h3>Ridership hit its low after the heavy snow</h3>
+            <p>On February 15, Camp Mabry recorded 5.4 inches of snow and a high of 25°F. Checkouts fell 97% from the previous Monday. The gauge reached 7°F on February 16. Ridership hit its monthly low two days later, with just three trips.</p>
+            <p class="finding-use"><strong>For storm response</strong> Following daily activity past the snowfall could help operators decide when to check whether docks and their approaches are usable. <a href="?date=2021-02-18#replay">Replay February 18 ↗</a></p>
+          </article>
+          <article>
+            <h3>Gains near UT outweighed losses elsewhere</h3>
+            <p>Between February 8 and 22, West University gained 26 departures and the University of Texas (UT) planning area gained 20. The other 12 areas lost 31 combined. West University overtook Downtown, with 112 departures to Downtown’s 101 on the later Monday.</p>
+            <p class="finding-use"><strong>For recovery reporting</strong> Publishing the number of areas above their earlier count alongside the citywide total would show how widely recovery has spread. On February 22, that number was five. <a href="?date=2021-02-22&amp;area=west-university#patterns">Compare the planning areas ↗</a></p>
+          </article>
+          <article>
+            <h3>Fewer trips linked different areas</h3>
+            <p>By February 22, trips within one area had risen from 38% to 49% of checkouts. Trips between areas fell from 226 to 193, even as total ridership rose.</p>
+            <p class="finding-use"><strong>For network planning</strong> Tracking trips between areas could flag station pairs worth investigating. Comparing the same pairs over several Mondays before and after the storm would show whether the shortfall persisted.</p>
+          </article>
+          <article>
+            <h3>Recovery varied even at individual docks</h3>
+            <p>Of the 70 docks with departures on February 8, 33 still had fewer starts on February 22. Riverside/South Lamar went from 14 starts to zero on the freeze Monday, then back to five.</p>
+            <p class="finding-use"><strong>For station operations</strong> At a dock like Riverside/South Lamar, bike inventory and maintenance logs could help distinguish lower demand from limited service before an operator decides whether to send a crew. <a href="?date=2021-02-22&amp;station=2575#station-profile">Open the station history ↗</a></p>
+          </article>
+        </div>
+      </div>
+    </section>
     <section id="notes" class="notes-section" aria-labelledby="notes-heading">
       <div class="notes-title"><p class="kicker"><span class="signal"></span> Field notes</p><h2 id="notes-heading">About the data</h2></div>
       <div class="notes-body">
@@ -164,7 +213,7 @@
     </section>
   </main>
   <footer class="page-footer"><div class="shell"><a class="brand" href="#top"><img src="./assets/spoke.svg" width="25" height="25" alt="">Spoke Atlas</a><span>Austin bike-share · February 2021</span><a href="#top">Back to top ↑</a></div></footer>
-  <noscript><p>This interactive replay uses JavaScript. The daily counts and source links are available in Field notes.</p></noscript>
+  <noscript><p>The replay uses JavaScript. You can still read the <a href="#findings">findings and comparison table</a> and the <a href="#notes">data notes</a>.</p></noscript>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5m-9 5L3 7m9 5v10"/></symbol>
     <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 8a8 8 0 1 0 .2 7M20 3v5h-5"/></symbol>
