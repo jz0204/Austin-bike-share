@@ -1,6 +1,8 @@
 # Spoke Atlas · When Austin stopped riding
 
-An interactive atlas of Austin MetroBike during the February 2021 winter freeze. Play or scrub 28 days of trips, compare three Mondays, and select a station to explore its departures, returns and most frequent destination. The date and selected station are saved in the URL.
+An interactive atlas of Austin MetroBike during the February 2021 winter freeze. Play or scrub 28 days of trips, compare three Mondays, and select a station to explore its departures, returns and most frequent destination. The date and selected station are saved in the URL. [Open the live atlas](https://jz0204.github.io/Austin-bike-share/)
+
+[![The Austin bike-share map shows connections between stations and 365 checkouts on February 8, with a timeline for replaying the freeze.](./assets/preview.webp)](https://jz0204.github.io/Austin-bike-share/)
 
 ## Findings
 
@@ -31,6 +33,6 @@ Run `python3 scripts/build_rides.py` to refresh the aggregated trip snapshot usi
 
 ## GitHub Pages
 
-The root contains the complete static site and a `.nojekyll` file. GitHub Pages can publish it directly from `main` with the `/(root)` publishing source. All asset URLs are relative to the repository site.
+GitHub Pages serves the root of the `gh-pages` branch. After testing a change on `main`, publish the same commit with `git push origin main:gh-pages`. The site uses relative asset URLs and a `.nojekyll` file. [Live site](https://jz0204.github.io/Austin-bike-share/)
 
 DM Sans, Instrument Serif, and IBM Plex Mono are bundled locally under their accompanying SIL Open Font Licenses in `assets/fonts/`.
